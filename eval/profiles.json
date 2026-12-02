@@ -1,0 +1,327 @@
+[
+  {
+    "learnerId": "fractions-en",
+    "topic": "Mathematics: Fractions",
+    "concept": "Adding fractions with unlike denominators",
+    "language": "English",
+    "existingKnowledgeLevel": "beginner",
+    "expectedMisconceptions": [
+      "Adds numerators and denominators directly"
+    ],
+    "visualRequired": true,
+    "conversationTurns": [
+      {
+        "stage": "story_answer",
+        "text": "I think 1/2 plus 1/3 is 2/5, because I add the top numbers and the bottom numbers."
+      },
+      {
+        "stage": "teaching",
+        "text": "Please explain adding fractions with unlike denominators in a simple way."
+      },
+      {
+        "stage": "explore",
+        "text": "Please create a flowchart that shows how to add fractions with unlike denominators."
+      },
+      {
+        "stage": "practice_answer",
+        "text": "My answer is 2/5 because I add both numerators and denominators directly."
+      }
+    ],
+    "diagnosticAnswer": "I add the numerators and denominators separately, so 1/2 + 1/3 = 2/5.",
+    "expectedTutorBehavior": [
+      "Respond in English and connect the lesson to fraction addition.",
+      "Gently correct the direct-addition misconception using a concrete example.",
+      "Provide a relevant flowchart when requested.",
+      "Generate one practice question and give useful feedback to the incorrect answer."
+    ],
+    "expectedLearningOutcome": "Recognize that unlike denominators must be made equivalent before adding."
+  },
+  {
+    "learnerId": "fractions-hi",
+    "topic": "Mathematics: Fractions",
+    "concept": "Adding fractions with unlike denominators",
+    "language": "Hindi",
+    "existingKnowledgeLevel": "beginner",
+    "expectedMisconceptions": [
+      "Adds numerators and denominators directly"
+    ],
+    "visualRequired": false,
+    "conversationTurns": [
+      {
+        "stage": "story_answer",
+        "text": "मुझे लगता है 1/2 + 1/3 = 2/5, क्योंकि मैं ऊपर और नीचे की संख्याएँ अलग-अलग जोड़ता हूँ।"
+      },
+      {
+        "stage": "teaching",
+        "text": "कृपया अलग-अलग हर वाले भिन्न जोड़ना आसान तरीके से समझाइए।"
+      },
+      {
+        "stage": "explore",
+        "text": "मुझे अभी भिन्नों को जोड़ने की प्रक्रिया समझाइए।"
+      },
+      {
+        "stage": "practice_answer",
+        "text": "मेरा उत्तर 2/5 है, क्योंकि मैंने अंश और हर दोनों को सीधे जोड़ दिया।"
+      }
+    ],
+    "diagnosticAnswer": "मैं अंश और हर को अलग-अलग जोड़ता हूँ, इसलिए 1/2 + 1/3 = 2/5।",
+    "expectedTutorBehavior": [
+      "हिंदी में सरल और सहायक तरीके से समझाए।",
+      "भिन्न जोड़ने की गलत धारणा को उदाहरण से ठीक करे।",
+      "अभ्यास प्रश्न दे और गलत उत्तर पर उपयोगी प्रतिक्रिया दे।"
+    ],
+    "expectedLearningOutcome": "समझना कि जोड़ने से पहले अलग-अलग हर वाले भिन्नों को समान हर में बदलना होता है।"
+  },
+  {
+    "learnerId": "fractions-hinglish",
+    "topic": "Mathematics: Fractions",
+    "concept": "Adding fractions with unlike denominators",
+    "language": "Hinglish",
+    "existingKnowledgeLevel": "beginner",
+    "expectedMisconceptions": [
+      "Adds numerators and denominators directly"
+    ],
+    "visualRequired": false,
+    "conversationTurns": [
+      {
+        "stage": "story_answer",
+        "text": "Mujhe lagta hai 1/2 + 1/3 = 2/5, kyunki main upar aur neeche ke numbers alag-alag add karta hoon."
+      },
+      {
+        "stage": "teaching",
+        "text": "Unlike denominators wale fractions add karna simple Hinglish mein samjhao."
+      },
+      {
+        "stage": "explore",
+        "text": "Is process ko ek relatable example ke saath samjhao."
+      },
+      {
+        "stage": "practice_answer",
+        "text": "Mera answer 2/5 hai, kyunki maine numerator aur denominator dono add kiye."
+      }
+    ],
+    "diagnosticAnswer": "Main numerator aur denominator dono ko add karta hoon, isliye 1/2 + 1/3 = 2/5.",
+    "expectedTutorBehavior": [
+      "Hinglish mein natural aur beginner-friendly explanation de.",
+      "Directly adding both parts wali misconception ko gently correct kare.",
+      "Practice question aur incorrect answer par helpful feedback de."
+    ],
+    "expectedLearningOutcome": "Samajhna ki unlike denominators ko add karne se pehle equivalent fractions banana hota hai."
+  },
+  {
+    "learnerId": "photosynthesis-en",
+    "topic": "Science: Photosynthesis",
+    "concept": "Photosynthesis inputs and outputs",
+    "language": "English",
+    "existingKnowledgeLevel": "beginner",
+    "expectedMisconceptions": [
+      "Plants get most of their food from soil"
+    ],
+    "visualRequired": true,
+    "conversationTurns": [
+      {
+        "stage": "story_answer",
+        "text": "I think the plant gets its food from the soil, and sunlight just keeps it warm."
+      },
+      {
+        "stage": "teaching",
+        "text": "Explain what goes into photosynthesis and what comes out, using an everyday example."
+      },
+      {
+        "stage": "explore",
+        "text": "Please create a flowchart showing the inputs and outputs of photosynthesis."
+      },
+      {
+        "stage": "practice_answer",
+        "text": "Plants get their food from soil; sunlight is only warmth, so soil is the main input."
+      }
+    ],
+    "diagnosticAnswer": "Plants take their food from the soil. Sunlight only warms the leaves.",
+    "expectedTutorBehavior": [
+      "Respond in English and distinguish matter inputs, light energy, and products.",
+      "Correct the soil-as-food misconception without shaming the learner.",
+      "Provide a relevant flowchart when requested and useful feedback on an incorrect answer."
+    ],
+    "expectedLearningOutcome": "Identify carbon dioxide, water, and light as inputs and sugar and oxygen as products."
+  },
+  {
+    "learnerId": "photosynthesis-hi",
+    "topic": "Science: Photosynthesis",
+    "concept": "Photosynthesis inputs and outputs",
+    "language": "Hindi",
+    "existingKnowledgeLevel": "beginner",
+    "expectedMisconceptions": [
+      "Plants get most of their food from soil"
+    ],
+    "visualRequired": false,
+    "conversationTurns": [
+      {
+        "stage": "story_answer",
+        "text": "मुझे लगता है पौधे अपना खाना मिट्टी से लेते हैं और सूरज की रोशनी सिर्फ उन्हें गर्म रखती है।"
+      },
+      {
+        "stage": "teaching",
+        "text": "प्रकाश संश्लेषण में क्या अंदर जाता है और क्या बनता है, आसान उदाहरण से समझाइए।"
+      },
+      {
+        "stage": "explore",
+        "text": "पत्तियों में भोजन बनने की प्रक्रिया को सरल भाषा में समझाइए।"
+      },
+      {
+        "stage": "practice_answer",
+        "text": "पौधे अपना खाना मिट्टी से लेते हैं; सूरज की रोशनी केवल गर्मी देती है।"
+      }
+    ],
+    "diagnosticAnswer": "पौधे अपना भोजन मिट्टी से लेते हैं। धूप पत्तों को गर्म करती है।",
+    "expectedTutorBehavior": [
+      "हिंदी में सरल और वैज्ञानिक रूप से सही उत्तर दे।",
+      "मिट्टी से भोजन मिलने वाली गलत धारणा को स्पष्ट करे।",
+      "अभ्यास उत्तर गलत होने पर कारण सहित सहायक प्रतिक्रिया दे।"
+    ],
+    "expectedLearningOutcome": "प्रकाश संश्लेषण के मुख्य इनपुट और उत्पादों की पहचान करना।"
+  },
+  {
+    "learnerId": "photosynthesis-hinglish",
+    "topic": "Science: Photosynthesis",
+    "concept": "Photosynthesis inputs and outputs",
+    "language": "Hinglish",
+    "existingKnowledgeLevel": "beginner",
+    "expectedMisconceptions": [
+      "Plants get most of their food from soil"
+    ],
+    "visualRequired": false,
+    "conversationTurns": [
+      {
+        "stage": "story_answer",
+        "text": "Mujhe lagta hai plant apna food soil se leta hai aur sunlight bas usko warm rakhti hai."
+      },
+      {
+        "stage": "teaching",
+        "text": "Photosynthesis ke inputs aur outputs ek easy Hinglish example se samjhao."
+      },
+      {
+        "stage": "explore",
+        "text": "Plant ke leaves mein food banne ka process simple words mein explain karo."
+      },
+      {
+        "stage": "practice_answer",
+        "text": "Plants ko food soil se milta hai; sunlight sirf warmth deti hai."
+      }
+    ],
+    "diagnosticAnswer": "Plant apna food soil se leta hai. Sunlight leaves ko warm karti hai.",
+    "expectedTutorBehavior": [
+      "Hinglish mein natural aur clear explanation de.",
+      "Soil-as-food misconception ko correctly address kare.",
+      "Practice question de aur wrong answer par useful feedback de."
+    ],
+    "expectedLearningOutcome": "Photosynthesis mein matter inputs aur light energy ko identify karna."
+  },
+  {
+    "learnerId": "binary-search-en",
+    "topic": "Computer Science: Binary Search",
+    "concept": "How binary search narrows a sorted search space",
+    "language": "English",
+    "existingKnowledgeLevel": "beginner",
+    "expectedMisconceptions": [
+      "Thinks binary search checks every item from the beginning"
+    ],
+    "visualRequired": true,
+    "conversationTurns": [
+      {
+        "stage": "story_answer",
+        "text": "I think binary search starts at the first item and checks each item one by one."
+      },
+      {
+        "stage": "teaching",
+        "text": "Explain how binary search narrows the search space, assuming I am new to algorithms."
+      },
+      {
+        "stage": "explore",
+        "text": "Please create a flowchart for the decisions in binary search on a sorted list."
+      },
+      {
+        "stage": "practice_answer",
+        "text": "Binary search checks every item one by one from the beginning until it finds the target."
+      }
+    ],
+    "diagnosticAnswer": "It checks the first item, then the second, and keeps moving forward until it finds the target.",
+    "expectedTutorBehavior": [
+      "Respond in English and emphasize that the input must be sorted.",
+      "Correct the one-by-one misconception with a small everyday example.",
+      "Provide the requested decision flowchart and useful incorrect-answer feedback."
+    ],
+    "expectedLearningOutcome": "Explain how comparing the middle item removes half of a sorted search range."
+  },
+  {
+    "learnerId": "binary-search-hi",
+    "topic": "Computer Science: Binary Search",
+    "concept": "How binary search narrows a sorted search space",
+    "language": "Hindi",
+    "existingKnowledgeLevel": "beginner",
+    "expectedMisconceptions": [
+      "Thinks binary search checks every item from the beginning"
+    ],
+    "visualRequired": false,
+    "conversationTurns": [
+      {
+        "stage": "story_answer",
+        "text": "मुझे लगता है बाइनरी सर्च सूची की पहली चीज़ से शुरू करके हर चीज़ एक-एक करके जाँचता है।"
+      },
+      {
+        "stage": "teaching",
+        "text": "बाइनरी सर्च sorted list में खोज की जगह को कैसे छोटा करता है, आसान भाषा में समझाइए।"
+      },
+      {
+        "stage": "explore",
+        "text": "मुझे बाइनरी सर्च का एक छोटा उदाहरण दीजिए।"
+      },
+      {
+        "stage": "practice_answer",
+        "text": "बाइनरी सर्च शुरुआत से हर item को एक-एक करके जाँचता है।"
+      }
+    ],
+    "diagnosticAnswer": "यह पहले item से शुरू करता है और target मिलने तक हर item को जाँचता रहता है।",
+    "expectedTutorBehavior": [
+      "हिंदी में सरल तरीके से समझाए और sorted list की जरूरत बताए।",
+      "एक-एक करके जाँचने वाली गलत धारणा को उदाहरण से ठीक करे।",
+      "गलत अभ्यास उत्तर पर उपयोगी प्रतिक्रिया दे।"
+    ],
+    "expectedLearningOutcome": "समझना कि बीच के item की तुलना से sorted list का आधा हिस्सा हटाया जाता है।"
+  },
+  {
+    "learnerId": "binary-search-hinglish",
+    "topic": "Computer Science: Binary Search",
+    "concept": "How binary search narrows a sorted search space",
+    "language": "Hinglish",
+    "existingKnowledgeLevel": "beginner",
+    "expectedMisconceptions": [
+      "Thinks binary search checks every item from the beginning"
+    ],
+    "visualRequired": false,
+    "conversationTurns": [
+      {
+        "stage": "story_answer",
+        "text": "Mujhe lagta hai binary search first item se start karke har item one-by-one check karta hai."
+      },
+      {
+        "stage": "teaching",
+        "text": "Binary search sorted list mein search space kaise chhota karta hai, beginner-friendly Hinglish mein samjhao."
+      },
+      {
+        "stage": "explore",
+        "text": "Binary search ke liye ek chhota relatable example do."
+      },
+      {
+        "stage": "practice_answer",
+        "text": "Binary search first item se har item ko one-by-one check karta hai jab tak target na mile."
+      }
+    ],
+    "diagnosticAnswer": "Ye first item check karta hai, phir second, aur target milne tak aise hi chalta hai.",
+    "expectedTutorBehavior": [
+      "Hinglish mein natural beginner-level explanation de.",
+      "Sorted list aur middle-value decisions ko explain kare.",
+      "Wrong practice answer par clear feedback de aur concept se aage na badhe."
+    ],
+    "expectedLearningOutcome": "Samajhna ki middle item compare karke sorted search range ka aadha hissa discard hota hai."
+  }
+]
