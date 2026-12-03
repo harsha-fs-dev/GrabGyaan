@@ -15,6 +15,7 @@ import {
 import { useSearchParams } from "next/navigation";
 import { PracticeCard } from "../../components/practice/PracticeCard";
 import { MasteryReceipt } from "../../components/mastery/MasteryReceipt";
+import { collectMasteryLearningEvidence } from "../../lib/mastery-evidence";
 import { GyaanBuddy } from "../../components/tutor/GyaanBuddy";
 import { VisualRenderer } from "../../components/visuals/VisualRenderer";
 import {
@@ -919,33 +920,36 @@ function LearnWorkspace() {
         item.messageIndex < latestVerifiedMessageIndex,
     )
     .at(-1)?.text;
-  const hintsUsedForConcept = [...hintMessageIndexesByQuestionId.entries()]
-    .filter(
-      ([questionId]) =>
-        normalizeConcept(
-          practiceConceptById.get(questionId) ??
-            practiceQuestionById.get(questionId)?.concept ??
-            "",
-        ) === activeConceptKey,
-    )
-    .reduce(
-      (total, [, messageIndexes]) =>
-        total +
-        messageIndexes.filter((messageIndex) => messageIndex < latestVerifiedMessageIndex)
-          .length,
-      0,
-    );
+  // Hints on ordinary practice never count against a verified mastery question.
+  const hintsUsedForVerified = verifiedQuestionIdsForConcept.reduce(
+    (total, questionId) =>
+      total +
+      (hintMessageIndexesByQuestionId.get(questionId) ?? []).filter(
+        (messageIndex) =>
+          messageIndex < (verifiedFeedbackMessageIndexById.get(questionId) ?? -1),
+      ).length,
+    0,
+  );
   const sessionMasteryReceipt: MasteryReceiptEvidence | undefined =
     verifiedQuestion && verifiedQuestionIdsForConcept.length > 0
       ? {
           concept: activeConcept,
           masteryResult: "correct_without_hints",
           verifiedQuestionCount: verifiedQuestionIdsForConcept.length,
-          hintsUsed: hintsUsedForConcept,
+          hintsUsed: hintsUsedForVerified,
           language: verifiedQuestion.language,
           ...(correctedMisconception
             ? { misconceptionCorrected: correctedMisconception }
             : {}),
+          learningEvidence: collectMasteryLearningEvidence({
+            messages,
+            concept: activeConcept,
+            verifiedMessageIndex: latestVerifiedMessageIndex,
+            knowledgeGaps:
+              savedDiagnosticEvidence.find(
+                (evidence) => normalizeConcept(evidence.concept) === activeConceptKey,
+              )?.knowledgeGaps ?? [],
+          }),
         }
       : undefined;
   const savedMasteryReceipt = savedMasteryReceipts.find(
@@ -953,6 +957,51 @@ function LearnWorkspace() {
   );
   const activeMasteryReceipt = sessionMasteryReceipt ?? savedMasteryReceipt;
   const hasMastery = Boolean(activeMasteryReceipt);
+  const latestIsMastery = Boolean(
+    latestPracticeQuestion &&
+      masteryCheckQuestionIds.has(latestPracticeQuestion.question.id),
+  );
+  // Why the latest correct answer did not produce verified mastery. Hints are judged only on
+  // that question's own ID, so hints on earlier learning questions never appear here.
+  const latestQuestionId = latestPracticeQuestion?.question.id;
+  const latestQuestionFeedback = latestQuestionId
+    ? practiceFeedbackById.get(latestQuestionId)
+    : undefined;
+  const unverifiedCorrectReason:
+    | "hints_used"
+    | "not_mastery_check"
+    | "not_answered_as_mastery_check"
+    | "confusion_flagged"
+    | "not_verified"
+    | undefined =
+    latestQuestionId && latestQuestionFeedback?.status === "correct"
+      ? hintedQuestionIds.has(latestQuestionId)
+        ? "hints_used"
+        : !latestIsMastery
+          ? "not_mastery_check"
+          : !masteryCheckAnsweredQuestionIds.has(latestQuestionId)
+            ? "not_answered_as_mastery_check"
+            : latestQuestionFeedback.unresolvedConfusion !== false
+              ? "confusion_flagged"
+              : "not_verified"
+      : undefined;
+  const lastMasteryQuestionId = [...masteryCheckQuestionIds].at(-1);
+  const lastMasteryFeedback = lastMasteryQuestionId
+    ? practiceFeedbackById.get(lastMasteryQuestionId)
+    : undefined;
+  // Failed mastery stays in remediation until a targeted question for it is answered correctly.
+  const lastMasteryFailed =
+    lastMasteryQuestionId !== undefined &&
+    (lastMasteryFeedback?.status === "incorrect" ||
+      practiceFeedbackErrors.has(lastMasteryQuestionId)) &&
+    ![...practiceQuestionById.values()].some(
+      (question) =>
+        question.remediationFor === lastMasteryQuestionId &&
+        practiceFeedbackById.get(question.id)?.status === "correct",
+    );
+  const failedMasteryMisunderstanding = lastMasteryFailed
+    ? lastMasteryFeedback?.likelyMisunderstanding
+    : undefined;
   const completedStageIds =
     completedStagesByConcept[activeConceptKey] ?? [];
   const skippedStageIds = skippedStagesByConcept[activeConceptKey] ?? [];
@@ -1523,20 +1572,15 @@ function LearnWorkspace() {
             continue;
           }
 
-          const conceptQuestionIds = [...questions.keys()].filter(
-            (questionId) =>
-              normalizeConcept(
-                concepts.get(questionId) ?? questions.get(questionId)?.concept ?? "",
-              ) === normalizeConcept(concept),
-          );
           const latestVerifiedAt = latestQuestionId
             ? verifiedAt.get(latestQuestionId) ?? -1
             : -1;
-          const hintsUsed = conceptQuestionIds.reduce(
+          // Count hints only on the verified questions themselves, never on other practice.
+          const hintsUsed = questionIds.reduce(
             (total, questionId) =>
               total +
               (hintMessageIndexes.get(questionId) ?? []).filter(
-                (messageIndex) => messageIndex < latestVerifiedAt,
+                (messageIndex) => messageIndex < (verifiedAt.get(questionId) ?? -1),
               ).length,
             0,
           );
@@ -1557,6 +1601,15 @@ function LearnWorkspace() {
             ...(misconceptionCorrected
               ? { misconceptionCorrected }
               : {}),
+            learningEvidence: collectMasteryLearningEvidence({
+              messages,
+              concept,
+              verifiedMessageIndex: latestVerifiedAt,
+              knowledgeGaps:
+                savedDiagnosticEvidence.find(
+                  (evidence) => normalizeConcept(evidence.concept) === normalizeConcept(concept),
+                )?.knowledgeGaps ?? [],
+            }),
           };
 
           recordLearningMastery(topic, concept, receipt);
@@ -1581,7 +1634,7 @@ function LearnWorkspace() {
         );
       }
     });
-  }, [messages, topic]);
+  }, [messages, savedDiagnosticEvidence, topic]);
 
   async function beginDiagnostic(
     targetTopic = topic,
@@ -2142,7 +2195,27 @@ function LearnWorkspace() {
     setCurrentStage(4);
     startLearning(
       "Give me one practice question about this concept. I will answer without hints to prove mastery.",
-      { masteryCheckRequest: true },
+      { masteryCheckRequest: true, masteryCheck: true },
+    );
+  }
+
+  function requestWeakPointTeaching(misunderstanding?: string) {
+    clearError();
+    setCurrentStage(4);
+    startLearning(
+      misunderstanding
+        ? `Teach me this specific misunderstanding simply, with one new everyday example, without revealing the answer to my last question: "${misunderstanding}". Then wait for me to ask for a question.`
+        : `Teach me the part of ${activeConcept} I got wrong, simply, with one new everyday example, without revealing the answer to my last question. Then wait for me to ask for a question.`,
+    );
+  }
+
+  function requestTargetedPractice(misunderstanding?: string) {
+    clearError();
+    setCurrentStage(4);
+    startLearning(
+      misunderstanding
+        ? `Give me one practice question on this weak point: "${misunderstanding}".`
+        : `Give me one practice question on the part of ${activeConcept} I got wrong.`,
     );
   }
 
@@ -2221,7 +2294,11 @@ function LearnWorkspace() {
             },
           });
         }}
-        onTryAnother={masteryCheck ? requestMasteryCheck : requestPractice}
+        onTryAnother={
+          masteryCheck
+            ? () => requestWeakPointTeaching(failedMasteryMisunderstanding)
+            : requestPractice
+        }
       />
     );
   }
@@ -3011,7 +3088,7 @@ function LearnWorkspace() {
         {activeStage === 3 && (
           <section className="learn-studio__stage-panel">
             {latestPracticeQuestion ? (
-              renderLatestPracticeCard()
+              renderLatestPracticeCard(latestIsMastery)
             ) : (
               <div className="rounded-[22px] border border-[var(--learn-border)] bg-white p-5 sm:p-6">
                 {renderMatchingPracticeStatuses()}
@@ -3075,36 +3152,57 @@ function LearnWorkspace() {
                   practiceFeedbackById.get(
                     latestPracticeQuestion.question.id,
                   )?.status !== "solution" &&
-                  renderLatestPracticeCard(true)}
+                  renderLatestPracticeCard(latestIsMastery)}
                 {!latestPracticeQuestion && renderMatchingPracticeStatuses()}
                 <div className="rounded-[22px] border border-[var(--learn-border)] bg-[var(--learn-soft-violet)] p-5">
                   <p className="text-sm leading-6 text-[var(--learn-muted)]">
-                    {latestPracticeQuestion &&
-                    practiceFeedbackById.get(
-                      latestPracticeQuestion.question.id,
-                    )?.status === "correct"
-                      ? "That answer was correct, but hints were used on that question. A fresh question answered without hints is needed for verified mastery."
+                    {lastMasteryFailed
+                      ? "Review this weak point first. A fresh mastery check unlocks only after a correct targeted answer."
                       : latestPracticeQuestion &&
                           practiceFeedbackById.get(
                             latestPracticeQuestion.question.id,
-                          )?.status === "solution"
-                        ? "A solution was shown for that question. Try a fresh question and answer it without hints to verify mastery."
-                        : "Ready to prove it? Try a fresh question without looking at the lesson first. Hints remain available for learning, but not for this check."}
+                          )?.status === "correct"
+                        ? unverifiedCorrectReason === "hints_used"
+                          ? "That answer was correct, but hints were used on that question. A fresh question answered without hints is needed for verified mastery."
+                          : unverifiedCorrectReason === "confusion_flagged"
+                            ? "That answer was correct, but your reply suggested some confusion remains. Review the idea once more, then try a fresh no-hint check."
+                            : unverifiedCorrectReason === "not_verified"
+                              ? "That answer was correct, but it could not be verified as mastery. Try a fresh no-hint check."
+                              : "That was a practice question, so it does not count as a mastery check. Try a fresh no-hint check to prove mastery."
+                        : latestPracticeQuestion &&
+                            practiceFeedbackById.get(
+                              latestPracticeQuestion.question.id,
+                            )?.status === "solution"
+                          ? "A solution was shown for that question. Try a fresh question and answer it without hints to verify mastery."
+                          : "Ready to prove it? Try a fresh question without looking at the lesson first. Hints remain available for learning, but not for this check."}
                   </p>
-                  {(!latestPracticeQuestion ||
-                    ["correct", "solution"].includes(
-                      practiceFeedbackById.get(
-                        latestPracticeQuestion.question.id,
-                      )?.status ?? "",
-                    )) && (
+                  {lastMasteryFailed ? (
                     <button
                       type="button"
-                      onClick={requestMasteryCheck}
+                      onClick={() =>
+                        requestTargetedPractice(failedMasteryMisunderstanding)
+                      }
                       disabled={isResponding}
                       className="learn-studio__primary-button mt-4"
                     >
-                      Try a fresh no-hint check
+                      Practice this weak point
                     </button>
+                  ) : (
+                    (!latestPracticeQuestion ||
+                      ["correct", "solution"].includes(
+                        practiceFeedbackById.get(
+                          latestPracticeQuestion.question.id,
+                        )?.status ?? "",
+                      )) && (
+                      <button
+                        type="button"
+                        onClick={requestMasteryCheck}
+                        disabled={isResponding}
+                        className="learn-studio__primary-button mt-4"
+                      >
+                        Try a fresh no-hint check
+                      </button>
+                    )
                   )}
                 </div>
               </>

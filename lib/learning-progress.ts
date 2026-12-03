@@ -48,6 +48,14 @@ export type LearningProgressEntry = {
   updatedAt: string;
 };
 
+export type MasteryLearningEvidence = {
+  correctQuestions: string[];
+  misunderstandings: string[];
+  corrected: { misunderstanding: string; targetedQuestion: string }[];
+  unresolved: string[];
+  knowledgeGaps: string[];
+};
+
 export type MasteryReceiptEvidence = {
   concept: string;
   masteryResult: "correct_without_hints";
@@ -57,6 +65,7 @@ export type MasteryReceiptEvidence = {
   language: "English" | "Hindi" | "Tamil" | "Hinglish" | "Tanglish";
   diagnosticResult?: string;
   misconceptionCorrected?: string;
+  learningEvidence?: MasteryLearningEvidence;
 };
 
 const STORAGE_KEY = "seekho.learning-progress.v1";
@@ -91,6 +100,45 @@ function isLearningProgressEntry(value: unknown): value is LearningProgressEntry
   );
 }
 
+function isBoundedText(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.trim().length > 0 &&
+    value.length <= 1000
+  );
+}
+
+function isMasteryLearningEvidence(
+  value: unknown,
+): value is MasteryLearningEvidence {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+
+  const evidence = value as Record<string, unknown>;
+  const isTextList = (list: unknown) =>
+    Array.isArray(list) && list.length <= 20 && list.every(isBoundedText);
+
+  return (
+    isTextList(evidence.correctQuestions) &&
+    isTextList(evidence.misunderstandings) &&
+    isTextList(evidence.unresolved) &&
+    isTextList(evidence.knowledgeGaps) &&
+    Array.isArray(evidence.corrected) &&
+    evidence.corrected.length <= 20 &&
+    evidence.corrected.every((item) => {
+      if (!item || typeof item !== "object") {
+        return false;
+      }
+      const entry = item as Record<string, unknown>;
+      return (
+        isBoundedText(entry.misunderstanding) &&
+        isBoundedText(entry.targetedQuestion)
+      );
+    })
+  );
+}
+
 function isMasteryReceiptEvidence(
   value: unknown,
 ): value is MasteryReceiptEvidence {
@@ -120,7 +168,9 @@ function isMasteryReceiptEvidence(
         receipt.diagnosticResult.trim().length > 0)) &&
     (receipt.misconceptionCorrected === undefined ||
       (typeof receipt.misconceptionCorrected === "string" &&
-        receipt.misconceptionCorrected.trim().length > 0))
+        receipt.misconceptionCorrected.trim().length > 0)) &&
+    (receipt.learningEvidence === undefined ||
+      isMasteryLearningEvidence(receipt.learningEvidence))
   );
 }
 
@@ -231,6 +281,9 @@ export function recordLearningMastery(
   ) {
     throw new Error("Verified mastery receipt evidence is invalid.");
   }
+  if (receipt.hintsUsed !== 0) {
+    throw new Error("Mastery can only be recorded for a question answered without hints.");
+  }
 
   const entries = readLearningProgress(storage);
   const existingIndex = entries.findIndex(
@@ -299,7 +352,7 @@ export function recordLearningDiagnostic(
       ...(existing.diagnostics ?? []).filter(
         (diagnostic) =>
           diagnostic.concept.toLocaleLowerCase() !==
-          evidence.concept.toLocaleLowerCase(),
+          validation.data.concept.toLocaleLowerCase(),
       ),
       validation.data,
     ],

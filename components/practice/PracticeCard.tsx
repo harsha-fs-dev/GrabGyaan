@@ -17,6 +17,7 @@ const COPY = {
     retry: "Try again",
     newQuestion: "Try another question",
     newCheck: "Try a fresh no-hint check",
+    teachWeakPoint: "Review this weak point",
     unavailable: "Practice feedback isn’t available right now.",
     questionUnavailable: "This practice question is no longer active.",
     notMastery: "Seeing a solution is not counted as a correct answer.",
@@ -32,6 +33,7 @@ const COPY = {
     retry: "फिर से कोशिश करें",
     newQuestion: "एक और सवाल करें",
     newCheck: "बिना संकेत के नया सवाल करें",
+    teachWeakPoint: "इस कमज़ोर बिंदु को समझें",
     unavailable: "अभी अभ्यास प्रतिक्रिया उपलब्ध नहीं है।",
     questionUnavailable: "यह अभ्यास प्रश्न अब सक्रिय नहीं है।",
     notMastery: "समाधान देखना सही उत्तर देने के रूप में नहीं गिना जाता।",
@@ -47,6 +49,7 @@ const COPY = {
     retry: "மீண்டும் முயற்சிக்கவும்",
     newQuestion: "மற்றொரு கேள்வி முயற்சிக்கவும்",
     newCheck: "குறிப்பில்லாமல் புதிய கேள்வியை முயற்சிக்கவும்",
+    teachWeakPoint: "இந்தப் பலவீனமான பகுதியை மீள்பார்வையிடுங்கள்",
     unavailable: "இப்போது பயிற்சி பின்னூட்டம் கிடைக்கவில்லை.",
     questionUnavailable: "இந்தப் பயிற்சிக் கேள்வி இப்போது செயலில் இல்லை.",
     notMastery: "தீர்வைப் பார்ப்பது சரியான பதிலாகக் கணக்கிடப்படாது.",
@@ -62,6 +65,7 @@ const COPY = {
     retry: "Phir se try karein",
     newQuestion: "Ek aur question try karein",
     newCheck: "Bina hint ek naya check karein",
+    teachWeakPoint: "Is weak point ko samjhein",
     unavailable: "Abhi practice feedback available nahi hai.",
     questionUnavailable: "Yeh practice question ab active nahi hai.",
     notMastery: "Solution dekhna correct answer dene ke barabar nahi maana jayega.",
@@ -77,6 +81,7 @@ const COPY = {
     retry: "Meendum try pannunga",
     newQuestion: "Innorru kelvi try pannunga",
     newCheck: "Hint illaama pudhu check try pannunga",
+    teachWeakPoint: "Indha weak point-a purinjukonga",
     unavailable: "Ippodhu practice feedback kidaikkala.",
     questionUnavailable: "Indha practice kelvi ippo active-a illa.",
     notMastery: "Solution paarkaradhu correct answer-aa count aagadhu.",
@@ -275,7 +280,7 @@ export function PracticeCard({
           onClick={onTryAnother}
           className="learn-studio__practice-next"
         >
-          {copy.newCheck}
+          {copy.teachWeakPoint}
         </button>
       ) : (
         <>

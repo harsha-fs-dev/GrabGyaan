@@ -19,6 +19,9 @@ import {
   PracticeQuestionResultSchema,
   PracticeSupportInputSchema,
   PracticeSupportResultSchema,
+  getCreatePracticeGate,
+  getMasteryTurnRestriction,
+  getSupportGateReason,
   type PracticeQuestion,
   type PracticeSupportInput,
 } from "../../../lib/practice";
@@ -39,6 +42,14 @@ type PracticeActionMetadata = {
   attempt?: number;
   masteryCheck?: boolean;
 };
+
+const MASTERY_IN_PROGRESS_INSTRUCTION = `
+
+A no-hint mastery check is in progress for the active practice question. Do not reveal its answer, its correct option, or any hint for it, even if the learner asks directly or says they are stuck. Briefly tell the learner you cannot help with that question until they submit an answer, and invite them to answer it. You may still discuss other topics.`;
+
+const MASTERY_LOCKED_INSTRUCTION = `
+
+The learner's latest mastery check on the active practice question was not passed, and that question is now locked. Do not reveal its answer or give hints for it. Teach the misunderstanding named in the practice feedback in a simpler way with a new everyday example, without giving that question's answer. Do not start a new mastery check in this reply.`;
 
 const LearningContextSchema = z.strictObject({
   topic: z.string().trim().min(1).max(500),
@@ -353,12 +364,39 @@ function createTools(
       inputSchema: PracticeContextSchema,
       outputSchema: PracticeQuestionResultSchema,
       execute: async (input) => {
+        const action = getPracticeActionMetadata(messages);
+        const gate = getCreatePracticeGate(messages, action.masteryCheck === true);
+        if (!gate.allowed) {
+          return {
+            status: "unavailable" as const,
+            reason: gate.reason,
+          };
+        }
+        const remediation = gate.remediation;
+
         try {
-          const question = await generatePracticeQuestion({
-            ...input,
-            ...learningContext,
-            currentQuestion: currentQuestion || input.currentQuestion,
-          });
+          const question = await generatePracticeQuestion(
+            {
+              ...input,
+              ...learningContext,
+              // Targeted practice matches the failed mastery question and targets its misunderstanding.
+              ...(remediation
+                ? {
+                    topic: remediation.masteryQuestion.topic,
+                    concept: remediation.masteryQuestion.concept,
+                    level: remediation.masteryQuestion.level,
+                    language: remediation.masteryQuestion.language,
+                    misconception:
+                      remediation.misunderstanding ?? input.misconception,
+                  }
+                : {}),
+              currentQuestion: currentQuestion || input.currentQuestion,
+            },
+            {
+              purpose: action.masteryCheck ? "mastery" : "learning",
+              remediationFor: remediation?.masteryQuestion.id,
+            },
+          );
 
           return { status: "question_ready" as const, question };
         } catch (error) {
@@ -402,9 +440,29 @@ function createTools(
           };
         }
 
-        const mode = action.mode ?? input.mode;
-        const answer = action.answer ?? input.answer;
+        // A non-action request only reaches this tool as a direct solution request.
+        const mode = action.questionId
+          ? (action.mode ?? input.mode)
+          : ("solution" as const);
+        const answer = action.questionId
+          ? (action.answer ?? input.answer)
+          : undefined;
         const attempt = action.attempt ?? input.attempt;
+        const masteryCheck = action.masteryCheck === true;
+        const gateReason = getSupportGateReason({
+          messages,
+          questionId,
+          question,
+          mode,
+          masteryCheck,
+        });
+        if (gateReason) {
+          return {
+            status: "unavailable" as const,
+            questionId,
+            reason: gateReason,
+          };
+        }
 
         if (mode === "answer" && !answer?.trim()) {
           return {
@@ -423,6 +481,20 @@ function createTools(
             previousHints: getPreviousPracticeHints(messages, questionId),
             masteryCheck: action.masteryCheck,
           });
+
+          if (masteryCheck && feedback.status === "correct") {
+            // The freshness and no-help checks above guarantee this question had no support.
+            return {
+              status: "feedback_ready" as const,
+              feedback: {
+                ...feedback,
+                masteryEvidence: {
+                  hintsUsed: 0 as const,
+                  verifiedQuestionCount: 1 as const,
+                },
+              },
+            };
+          }
 
           return { status: "feedback_ready" as const, feedback };
         } catch {
@@ -516,20 +588,43 @@ export async function POST(request: Request) {
   const isUnderstandingStage =
     latestUserMessage?.metadata?.learningStage === "understand";
   const visualRetryInput = getVisualRetryInput(validation.data);
-  const explicitVisualRequest =
-    Boolean(visualRetryInput) || shouldForceVisualTool(validation.data);
   const practiceAction = getPracticeActionMetadata(validation.data);
+  const masteryRestriction = getMasteryTurnRestriction(validation.data);
+  const masteryGuard =
+    masteryRestriction === "in_progress" && !practiceAction.questionId;
+  const remediationGuard =
+    masteryRestriction === "remediation" && !practiceAction.questionId;
+  const explicitVisualRequest =
+    !masteryGuard &&
+    !remediationGuard &&
+    (Boolean(visualRetryInput) || shouldForceVisualTool(validation.data));
   const activePracticeQuestionId = getActivePracticeQuestionId(validation.data);
+  const masteryStart =
+    !practiceAction.questionId && practiceAction.masteryCheck === true;
+  const explicitPracticeRequest = EXPLICIT_PRACTICE_REQUEST.test(
+    getLastUserText(validation.data),
+  );
   const directPracticeSolutionRequest =
+    !masteryGuard &&
+    !remediationGuard &&
     Boolean(activePracticeQuestionId) &&
     DIRECT_PRACTICE_SOLUTION_REQUEST.test(getLastUserText(validation.data));
   const forcePracticeTool = practiceAction.questionId
     ? "support_practice"
-    : directPracticeSolutionRequest
-      ? "support_practice"
-      : EXPLICIT_PRACTICE_REQUEST.test(getLastUserText(validation.data))
-        ? "create_practice"
-        : undefined;
+    : masteryGuard
+      ? undefined
+      : remediationGuard
+        ? explicitPracticeRequest && !masteryStart
+          ? "create_practice"
+          : undefined
+        : masteryStart
+          ? "create_practice"
+          : directPracticeSolutionRequest
+            ? "support_practice"
+            : explicitPracticeRequest
+              ? "create_practice"
+              : undefined;
+
   const deferStageTools =
     isUnderstandingStage ||
     (storyBeatReply && !explicitVisualRequest && !forcePracticeTool);
@@ -545,9 +640,15 @@ export async function POST(request: Request) {
         ? `${SEEKHO_TUTOR_SYSTEM_PROMPT}\n\n${SEEKHO_STORY_CONTINUATION_INSTRUCTION}`
         : SEEKHO_TUTOR_SYSTEM_PROMPT;
 
+  const masteryInstruction = masteryGuard
+    ? MASTERY_IN_PROGRESS_INSTRUCTION
+    : masteryRestriction === "remediation"
+      ? MASTERY_LOCKED_INSTRUCTION
+      : "";
+
   const result = streamText({
     model: google("gemini-3.5-flash-lite"),
-    system: `${systemPrompt}${learningContextInstruction}`,
+    system: `${systemPrompt}${learningContextInstruction}${masteryInstruction}`,
     messages: await convertToModelMessages(validation.data, { tools }),
     tools,
     stopWhen: isStepCount(
@@ -556,6 +657,19 @@ export async function POST(request: Request) {
     prepareStep: ({ stepNumber }) => {
       if (isLanguageSwitch) {
         return { activeTools: [], toolChoice: "none" };
+      }
+
+      if (masteryGuard) {
+        return { activeTools: [], toolChoice: "none" };
+      }
+
+      if (remediationGuard) {
+        return {
+          activeTools: ["create_practice"],
+          toolChoice: forcePracticeTool
+            ? { type: "tool", toolName: "create_practice" }
+            : "auto",
+        };
       }
 
       if (deferStageTools) {

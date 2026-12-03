@@ -12,12 +12,19 @@ const COPY = {
     result: "Mastery result",
     resultValue: "Correct answer submitted without hints",
     questions: "Verified questions",
-    hints: "Hints used before proof",
     language: "Learning language",
     diagnosis: "Diagnostic result",
-    misconception: "Misconception corrected",
-    hintSummary: (count: number) =>
-      `${count} hint${count === 1 ? "" : "s"} used during practice; none on verified answers`,
+    didWell: "What you did well",
+    didWellValue: "Answered a fresh question correctly without hints.",
+    struggled: "Where you struggled",
+    next: "What to improve next",
+    improved: "What you improved",
+    improvedValue: "Your verified answer came after this misunderstanding was flagged.",
+    notRecorded: "Not recorded for this concept.",
+    noDifficulties: "No difficulties recorded.",
+    noOpenWeakPoints: "No open weak points recorded.",
+    noRemediation: "No targeted remediation happened for this concept.",
+    correctedPrefix: "Corrected in targeted practice:",
     export: "Download PNG",
     exporting: "Preparing PNG…",
     exportError: "The receipt image couldn’t be created. Please try again.",
@@ -30,12 +37,19 @@ const COPY = {
     result: "मास्टरी परिणाम",
     resultValue: "बिना संकेत के सही उत्तर दिया",
     questions: "सत्यापित प्रश्न",
-    hints: "प्रमाण से पहले मिले संकेत",
     language: "सीखने की भाषा",
     diagnosis: "निदान परिणाम",
-    misconception: "सुधारी गई गलतफहमी",
-    hintSummary: (count: number) =>
-      `अभ्यास में ${count} संकेत मिले; सत्यापित उत्तरों में कोई संकेत नहीं`,
+    didWell: "आपने क्या अच्छा किया",
+    didWellValue: "एक नए सवाल का सही उत्तर बिना संकेत के दिया।",
+    struggled: "कहाँ संघर्ष हुआ",
+    next: "अगला सुधार",
+    improved: "आपने क्या सुधारा",
+    improvedValue: "सत्यापित उत्तर इस गलतफहमी को चिह्नित करने के बाद आया।",
+    notRecorded: "इस अवधारणा के लिए दर्ज नहीं है।",
+    noDifficulties: "कोई कठिनाई दर्ज नहीं हुई।",
+    noOpenWeakPoints: "कोई खुली कमज़ोरी दर्ज नहीं है।",
+    noRemediation: "इस अवधारणा के लिए कोई लक्ष्य-आधारित सुधार अभ्यास नहीं हुआ।",
+    correctedPrefix: "लक्ष्य-आधारित अभ्यास में सुधारा गया:",
     export: "PNG डाउनलोड करें",
     exporting: "PNG तैयार हो रहा है…",
     exportError: "रसीद की छवि नहीं बन सकी। कृपया फिर से कोशिश करें।",
@@ -48,12 +62,19 @@ const COPY = {
     result: "திறன் முடிவு",
     resultValue: "குறிப்புகள் இல்லாமல் சரியான பதில்",
     questions: "சரிபார்க்கப்பட்ட கேள்விகள்",
-    hints: "ஆதாரத்திற்கு முன் பயன்படுத்திய குறிப்புகள்",
     language: "கற்றல் மொழி",
     diagnosis: "கண்டறிதல் முடிவு",
-    misconception: "திருத்தப்பட்ட தவறான புரிதல்",
-    hintSummary: (count: number) =>
-      `பயிற்சியில் ${count} குறிப்புகள் பயன்படுத்தப்பட்டன; சரிபார்க்கப்பட்ட பதில்களில் இல்லை`,
+    didWell: "நீங்கள் நன்றாகச் செய்தது",
+    didWellValue: "ஒரு புதிய கேள்விக்கு குறிப்பில்லாமல் சரியாகப் பதிலளித்தீர்கள்.",
+    struggled: "எங்கே சிரமப்பட்டீர்கள்",
+    next: "அடுத்து மேம்படுத்த வேண்டியது",
+    improved: "நீங்கள் மேம்படுத்தியது",
+    improvedValue: "இந்தத் தவறான புரிதல் சுட்டிக்காட்டப்பட்ட பிறகு சரிபார்க்கப்பட்ட பதில் வந்தது.",
+    notRecorded: "இந்தக் கருத்துக்கு பதிவு செய்யப்படவில்லை.",
+    noDifficulties: "சிரமங்கள் எதுவும் பதிவு செய்யப்படவில்லை.",
+    noOpenWeakPoints: "திறந்த பலவீனங்கள் எதுவும் பதிவு செய்யப்படவில்லை.",
+    noRemediation: "இந்தக் கருத்துக்கு இலக்கு சார்ந்த திருத்தப் பயிற்சி நடக்கவில்லை.",
+    correctedPrefix: "இலக்கு சார்ந்த பயிற்சியில் திருத்தப்பட்டது:",
     export: "PNG பதிவிறக்கு",
     exporting: "PNG தயாராகிறது…",
     exportError: "ரசீது படத்தை உருவாக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
@@ -66,12 +87,19 @@ const COPY = {
     result: "Mastery result",
     resultValue: "Bina hint ke correct answer diya",
     questions: "Verified questions",
-    hints: "Proof se pehle use hue hints",
     language: "Learning language",
     diagnosis: "Diagnostic result",
-    misconception: "Correct hui misunderstanding",
-    hintSummary: (count: number) =>
-      `Practice mein ${count} hints use hue; verified answers mein koi hint nahi`,
+    didWell: "Aapne kya achha kiya",
+    didWellValue: "Ek naye question ka correct answer bina hint ke diya.",
+    struggled: "Kahan struggle hua",
+    next: "Agla improvement",
+    improved: "Aapne kya improve kiya",
+    improvedValue: "Verified answer is misunderstanding flag hone ke baad aaya.",
+    notRecorded: "Is concept ke liye record nahi hai.",
+    noDifficulties: "Koi difficulty record nahi hui.",
+    noOpenWeakPoints: "Koi open weak point record nahi hai.",
+    noRemediation: "Is concept ke liye targeted remediation practice nahi hua.",
+    correctedPrefix: "Targeted practice mein corrected:",
     export: "PNG download karein",
     exporting: "PNG taiyaar ho raha hai…",
     exportError: "Receipt image nahi ban paayi. Phir se try karein.",
@@ -84,12 +112,19 @@ const COPY = {
     result: "Mastery result",
     resultValue: "Hint illaama correct answer anuppineenga",
     questions: "Urudhi seyyappatta kelvigal",
-    hints: "Proof-ku mun use panna hints",
     language: "Learning language",
     diagnosis: "Baseline result",
-    misconception: "Thavaraana puridhal sari seyyappattadhu",
-    hintSummary: (count: number) =>
-      `Practice-la ${count} hint${count === 1 ? "" : "s"} use pannineenga; proof answers-la hint illai`,
+    didWell: "Neenga nalla panninga",
+    didWellValue: "Oru pudhu kelvikku hint illaama correct-a badhil sonneenga.",
+    struggled: "Enga struggle aanichu",
+    next: "Adutha improve panna vendiyadhu",
+    improved: "Neenga improve panninadhu",
+    improvedValue: "Indha puridhal flag aanaadhukku aprom verified answer vandhadhu.",
+    notRecorded: "Indha concept-ku record aagala.",
+    noDifficulties: "Sirama edhum record aagala.",
+    noOpenWeakPoints: "Open weak point edhum record aagala.",
+    noRemediation: "Indha concept-ku targeted remediation practice nadakkala.",
+    correctedPrefix: "Targeted practice-la correct aanadhu:",
     export: "PNG download pannunga",
     exporting: "PNG thayaar aagudhu…",
     exportError: "Receipt image uruvaakka mudiyala. Meendum try pannunga.",
@@ -122,6 +157,25 @@ function wrapText(
   return lines;
 }
 
+const RELEVANCE_STOP_WORDS = new Set([
+  "about", "basic", "with", "from", "that", "this", "what", "which", "into",
+  "their", "using", "understanding", "application", "introduction", "concept",
+]);
+
+function relevantTerms(text: string) {
+  return new Set(
+    text
+      .toLocaleLowerCase()
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter((word) => word.length >= 4 && !RELEVANCE_STOP_WORDS.has(word)),
+  );
+}
+
+function isRelevantToConcept(gap: string, topic: string, concept: string) {
+  const scope = relevantTerms(`${topic} ${concept}`);
+  return [...relevantTerms(gap)].some((term) => scope.has(term));
+}
+
 export function MasteryReceipt({
   topic,
   receipt,
@@ -133,6 +187,15 @@ export function MasteryReceipt({
   const [exportError, setExportError] = useState("");
   const copy = COPY[receipt.language];
 
+  const evidence = receipt.learningEvidence;
+  const relevantGaps = evidence
+    ? evidence.knowledgeGaps.filter((gap) =>
+        isRelevantToConcept(gap, topic, receipt.concept),
+      )
+    : [];
+  const nextItems = evidence
+    ? Array.from(new Set([...relevantGaps, ...evidence.unresolved]))
+    : [];
   const rows = [
     { label: copy.topic, value: topic },
     { label: copy.concept, value: receipt.concept },
@@ -141,17 +204,44 @@ export function MasteryReceipt({
       label: copy.questions,
       value: String(receipt.verifiedQuestionCount),
     },
-    {
-      label: copy.hints,
-      value: copy.hintSummary(receipt.hintsUsed),
-    },
     { label: copy.language, value: receipt.language },
     ...(receipt.diagnosticResult
       ? [{ label: copy.diagnosis, value: receipt.diagnosticResult }]
       : []),
-    ...(receipt.misconceptionCorrected
-      ? [{ label: copy.misconception, value: receipt.misconceptionCorrected }]
-      : []),
+    {
+      label: copy.didWell,
+      value: evidence && evidence.correctQuestions.length > 0
+        ? evidence.correctQuestions.map((answer) => `“${answer}”`).join("; ")
+        : copy.didWellValue,
+    },
+    {
+      label: copy.struggled,
+      value: evidence
+        ? evidence.misunderstandings.length > 0
+          ? evidence.misunderstandings.join("; ")
+          : copy.noDifficulties
+        : receipt.misconceptionCorrected ?? receipt.diagnosticResult ?? copy.notRecorded,
+    },
+    {
+      label: copy.next,
+      value: evidence
+        ? nextItems.length > 0
+          ? nextItems.join("; ")
+          : copy.noOpenWeakPoints
+        : copy.notRecorded,
+    },
+    {
+      label: copy.improved,
+      value: evidence
+        ? evidence.corrected.length > 0
+          ? `${copy.correctedPrefix} ${evidence.corrected
+              .map((item) => item.misunderstanding)
+              .join("; ")}`
+          : copy.noRemediation
+        : receipt.misconceptionCorrected
+          ? copy.improvedValue
+          : copy.notRecorded,
+    },
   ];
 
   async function downloadPng() {
