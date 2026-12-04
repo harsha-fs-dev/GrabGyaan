@@ -1,4 +1,10 @@
-import { randomUUID } from "node:crypto";
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  randomBytes,
+  randomUUID,
+} from "node:crypto";
 import { google } from "@ai-sdk/google";
 import { generateText, Output } from "ai";
 import { z } from "zod";
@@ -69,7 +75,15 @@ function validateQuestionChoices(
   }
 }
 
-const GeneratedPracticeQuestionSchema = z.strictObject(PracticeQuestionFields);
+const GeneratedPracticeQuestionSchema = z.strictObject({
+  ...PracticeQuestionFields,
+  // Canonical answer for multiple_choice. Server-only: never stored on the question.
+  correctChoice: z.string().trim().min(1).max(160).optional(),
+});
+
+const SolvedChoicesSchema = z.strictObject({
+  correctIndexes: z.array(z.number().int().min(0).max(4)).max(5),
+});
 
 export const PracticeQuestionSchema = z
   .strictObject({
@@ -79,6 +93,9 @@ export const PracticeQuestionSchema = z
     purpose: PracticePurposeSchema.optional(),
     // Additive and optional: set on targeted learning practice created after a failed mastery check.
     remediationFor: z.string().uuid().optional(),
+    // Additive and optional: AES-256-GCM ciphertext of the canonical choice, bound to the question id.
+    // Only the server can open it. Questions without it are evaluated by the legacy path.
+    sealedAnswer: z.string().max(512).optional(),
   })
   .superRefine(validateQuestionChoices);
 
@@ -170,6 +187,49 @@ function normalizeText(value: string) {
   return value.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase();
 }
 
+// Answer keys are sealed with a server-side secret. The learner's client only ever receives
+// ciphertext, and the ciphertext is bound to its question id so it cannot be moved between questions.
+function answerSealKey() {
+  const secret =
+    process.env.PRACTICE_ANSWER_SECRET ?? process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+  if (!secret) {
+    throw new Error("PRACTICE_GENERATION_FAILED");
+  }
+  return createHash("sha256").update(`grabgyaan-practice-answer:${secret}`).digest();
+}
+
+export function sealPracticeAnswer(questionId: string, correctChoice: string): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", answerSealKey(), iv);
+  cipher.setAAD(Buffer.from(questionId, "utf8"));
+  const body = Buffer.concat([cipher.update(correctChoice, "utf8"), cipher.final()]);
+  return [iv, cipher.getAuthTag(), body].map((part) => part.toString("base64url")).join(".");
+}
+
+export function openPracticeAnswer(questionId: string, sealed: string): string {
+  const parts = sealed.split(".");
+  if (parts.length !== 3 || parts.some((part) => part.length === 0)) {
+    throw new Error("PRACTICE_ANSWER_KEY_INVALID");
+  }
+  const [iv, tag, body] = parts.map((part) => Buffer.from(part, "base64url"));
+  const decipher = createDecipheriv("aes-256-gcm", answerSealKey(), iv);
+  decipher.setAAD(Buffer.from(questionId, "utf8"));
+  decipher.setAuthTag(tag);
+  return Buffer.concat([decipher.update(body), decipher.final()]).toString("utf8");
+}
+
+async function solveMultipleChoice(question: string, choices: string[]): Promise<number[]> {
+  // Independent second opinion: sees only the question text and options, never the generator's answer.
+  const result = await generateText({
+    model: google("gemini-3.5-flash-lite"),
+    system:
+      "Solve this multiple-choice practice question from its text and options alone. Return the zero-based index of every option that is correct. Return only structured data.",
+    prompt: JSON.stringify({ question, choices }),
+    output: Output.object({ schema: SolvedChoicesSchema }),
+  });
+  return [...new Set(result.output.correctIndexes)].sort((a, b) => a - b);
+}
+
 // ---------------------------------------------------------------------------
 // History helpers. These read tool outputs from the chat history the client
 // replays. That history is client-controlled, so these helpers are only as
@@ -219,6 +279,17 @@ export function getLatestPracticeQuestionFromHistory(
     }
   }
   return latest;
+}
+
+/** True only once the learner's answer was actually evaluated. Evaluation errors do not count. */
+function hasEvaluatedSupport(
+  messages: ReadonlyArray<PracticeHistoryMessage>,
+  questionId: string,
+): boolean {
+  return supportResults(messages).some(
+    (result) =>
+      result.status === "feedback_ready" && result.feedback.questionId === questionId,
+  );
 }
 
 /** True once any evaluated or failed-evaluation attempt exists for the question. */
@@ -284,7 +355,7 @@ function getMasteryFailureMisunderstanding(
  *
  * - ready: no open mastery check and no pending remediation. A fresh mastery check may start.
  * - in_progress: the latest mastery question is unanswered. No hints, solutions, or other practice.
- * - remediation_required: the latest mastery question failed (or its evaluation failed). Mastery stays
+ * - remediation_required: the latest mastery question was answered incorrectly. Mastery stays
  *   blocked until a targeted learning question for that mastery question is answered correctly.
  *   Creating a learning question alone does not unlock mastery.
  */
@@ -317,7 +388,7 @@ export function getMasteryStatus(
     return { phase: "ready" };
   }
 
-  if (!hasPracticeSupportHistory(messages, masteryQuestion.id)) {
+  if (!hasEvaluatedSupport(messages, masteryQuestion.id)) {
     return {
       phase: "in_progress",
       questionId: masteryQuestion.id,
@@ -385,7 +456,7 @@ export function getSupportGateReason({
   if (status.phase !== "in_progress") return "mastery_check_not_ready";
   if (
     status.questionId !== questionId ||
-    hasPracticeSupportHistory(messages, questionId)
+    hasEvaluatedSupport(messages, questionId)
   ) {
     return "mastery_check_not_fresh";
   }
@@ -448,7 +519,14 @@ export function validatePracticeFeedback(
   {
     mode,
     masteryCheck,
-  }: { mode: PracticeSupportInput["mode"]; masteryCheck: boolean },
+    expectedCorrect,
+    forbiddenText,
+  }: {
+    mode: PracticeSupportInput["mode"];
+    masteryCheck: boolean;
+    expectedCorrect?: boolean;
+    forbiddenText?: string;
+  },
 ): GeneratedPracticeFeedback | undefined {
   const parsed = GeneratedPracticeFeedbackSchema.safeParse(input);
   if (!parsed.success) {
@@ -501,6 +579,31 @@ export function validatePracticeFeedback(
     return undefined;
   }
 
+  // A server-verified verdict is authoritative; the model may only explain it.
+  if (
+    expectedCorrect !== undefined &&
+    feedback.status !== (expectedCorrect ? "correct" : "incorrect")
+  ) {
+    return undefined;
+  }
+
+  // Incorrect and hint text must never reveal the canonical answer.
+  if (forbiddenText && (feedback.status === "incorrect" || feedback.status === "hint")) {
+    const text = [feedback.feedback, feedback.hint, feedback.likelyMisunderstanding]
+      .filter(Boolean)
+      .join("\n")
+      .toLocaleLowerCase();
+    // Whole-word match, so a short option such as "Light" does not reject "lightning".
+    const escaped = forbiddenText.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const forbiddenPattern = new RegExp(
+      `(?<![\\p{L}\\p{M}\\p{N}])${escaped}(?![\\p{L}\\p{M}\\p{N}])`,
+      "iu",
+    );
+    if (forbiddenPattern.test(text)) {
+      return undefined;
+    }
+  }
+
   return feedback;
 }
 
@@ -528,6 +631,7 @@ Return only structured data matching the schema. Do not include an answer key, s
 - Match the supplied level when present. If it is absent, estimate the learner's level from the context; do not assume beginner.
 - Account for the diagnosed misconception if one is supplied, without shaming or repeating the misconception as fact.
 - Choose the most suitable type: multiple_choice (2–5 distinct options), short_text, numeric, or conceptual. Include choices only for multiple_choice.
+- For multiple_choice, set correctChoice to the one correct option copied exactly from choices, and make every other option clearly incorrect. Omit correctChoice for other types.
 - Keep the question focused on one concept and answerable from the lesson just taught. Do not make a long quiz.
 - Write the question, choices, and input hint in the learner's language. For Tanglish, write Tamil using English letters; do not use Tamil script or Hindi.
 - Do not repeat a question already answered in the conversation. Avoid obscure facts that were not taught.`,
@@ -566,12 +670,38 @@ Return only structured data matching the schema. Do not include an answer key, s
       continue;
     }
 
+    // The canonical answer is server-only. It is removed from the stored question below.
+    const { correctChoice, ...questionFields } = draft.data;
+    let answerChoice: string | undefined;
+    if (questionFields.type === "multiple_choice") {
+      answerChoice = questionFields.choices?.find(
+        (choice) =>
+          choice.toLocaleLowerCase() === correctChoice?.toLocaleLowerCase(),
+      );
+      if (!answerChoice) {
+        failureReason = "invalid_question";
+        console.warn(
+          "Practice question validation failed.",
+          JSON.stringify({
+            reason: "invalid_question",
+            attempt,
+            issues: [{ path: "correctChoice", code: "not_in_choices" }],
+          }),
+        );
+        continue;
+      }
+    }
+
+    const id = randomUUID();
     const parsed = PracticeQuestionSchema.safeParse({
-      ...draft.data,
-      id: randomUUID(),
+      ...questionFields,
+      id,
       purpose: options.purpose ?? "learning",
       ...(options.remediationFor
         ? { remediationFor: options.remediationFor }
+        : {}),
+      ...(answerChoice
+        ? { sealedAnswer: sealPracticeAnswer(id, answerChoice) }
         : {}),
     });
 
@@ -632,6 +762,32 @@ Return only structured data matching the schema. Do not include an answer key, s
       continue;
     }
 
+    // A multiple-choice question ships only if an independent solve returns exactly the canonical option.
+    if (answerChoice) {
+      let solvedIndexes: number[];
+      try {
+        solvedIndexes = await solveMultipleChoice(
+          parsed.data.question,
+          parsed.data.choices ?? [],
+        );
+      } catch {
+        throw new Error("PRACTICE_GENERATION_FAILED");
+      }
+      const canonicalIndex = (parsed.data.choices ?? []).indexOf(answerChoice);
+      if (solvedIndexes.length !== 1 || solvedIndexes[0] !== canonicalIndex) {
+        failureReason = "invalid_question";
+        console.warn(
+          "Practice question answer check failed.",
+          JSON.stringify({
+            reason: "answer_not_verified",
+            attempt,
+            solvedCount: solvedIndexes.length,
+          }),
+        );
+        continue;
+      }
+    }
+
     return parsed.data;
   }
 
@@ -661,6 +817,40 @@ export async function evaluatePracticeResponse({
     throw new Error("PRACTICE_ANSWER_REQUIRED");
   }
 
+  // Multiple-choice questions with a sealed key are graded deterministically on the server.
+  let canonicalChoice: string | undefined;
+  if (question.type === "multiple_choice" && question.sealedAnswer) {
+    try {
+      canonicalChoice = openPracticeAnswer(question.id, question.sealedAnswer);
+    } catch {
+      throw new Error("PRACTICE_EVALUATION_FAILED");
+    }
+  }
+  const expectedCorrect =
+    mode === "answer" && canonicalChoice !== undefined
+      ? answer?.trim() === canonicalChoice
+      : undefined;
+  // Hints and misunderstandings must not name the canonical option (short labels are too generic to check).
+  const forbiddenText =
+    canonicalChoice !== undefined &&
+    mode !== "solution" &&
+    canonicalChoice.length >= 4
+      ? canonicalChoice
+      : undefined;
+  const verificationLines = [
+    expectedCorrect === undefined
+      ? ""
+      : `Server-verified result for this answer: ${expectedCorrect ? "correct" : "incorrect"}. Set status to exactly that value.`,
+    mode === "solution" && canonicalChoice !== undefined
+      ? `Correct option (for the explanation only): ${canonicalChoice}`
+      : "",
+    forbiddenText
+      ? "Never name or hint at the correct option in feedback, hint, or likelyMisunderstanding."
+      : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+
   if (!process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
     throw new Error("PRACTICE_EVALUATION_FAILED");
   }
@@ -673,6 +863,7 @@ Mastery check: ${masteryCheck ? "yes" : "no"}
 Learner answer: ${answer ?? "(no answer; learner requested help)"}
 Attempt number: ${attempt}
 Hints already given: ${JSON.stringify(previousHints)}
+${verificationLines}
 
 Evaluate fairly against the concept and question. Use ${question.language} for every learner-facing field. For Tanglish, write Tamil using English letters; do not use Tamil script or Hindi.
 - For a correct answer, set status to "correct" and explain briefly why it is correct.
@@ -701,6 +892,8 @@ Evaluate fairly against the concept and question. Use ${question.language} for e
       const feedback = validatePracticeFeedback(result.output, {
         mode,
         masteryCheck,
+        expectedCorrect,
+        forbiddenText,
       });
       if (feedback) {
         lastFeedback = feedback;

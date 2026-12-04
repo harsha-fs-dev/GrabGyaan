@@ -26,6 +26,7 @@ import {
   type PracticeSupportInput,
 } from "../../../lib/practice";
 import { PracticeLearningEvidenceSchema } from "../../../lib/learning-progress";
+import { isExplicitVisualRequestText } from "../../../lib/visual-intents";
 import { z } from "zod";
 import {
   executeShowVisual,
@@ -510,14 +511,10 @@ function createTools(
   };
 }
 
-const EXPLICIT_VISUAL_REQUEST =
-  /\bvisuali[sz](?:e|ation|ing)?\b|\b(?:show|draw|make|create|generate)\b.{0,50}\b(?:visual|diagram|flowchart|mindmap|picture|illustration)\b|\b(?:can|could|may)\s+i\s+(?:see|view)\s+(?:it|that|this)\b|\bshow\s+me\s+how\b|\bmake\b.{0,20}\binteractive\b|\b(?:visual|diagram|flowchart|mindmap)\b.{0,30}\b(?:help|better|easier)\b|(?:visual|diagram|flowchart|mindmap).{0,30}(?:dikhao|dikhaiye|banao)|(?:dikhao|dikhaiye).{0,30}(?:visual|diagram|flowchart|mindmap)|(?:दिखा(?:ओ|एँ|ए|ना)?|चित्र.*(?:बना|दिखा)|समझा(?:ओ|एँ|ए|ना)?|आरेख|வரைபடம்|காட்டு|காட்சியாக|விளக்கு)/iu;
 const EXPLICIT_PRACTICE_REQUEST =
   /\b(?:practice|quiz me|test me|give me (?:a|one) (?:(?:short|new) )?(?:practice )?(?:question|exercise)|another practice question)\b/i;
 const DIRECT_PRACTICE_SOLUTION_REQUEST =
   /\b(?:show|give|tell|explain)\b.{0,35}\b(?:me\s+)?(?:the\s+)?(?:answer|solution)\b|\bwhat(?:'s| is)\s+the\s+(?:answer|solution)\b/i;
-const VISUAL_REQUEST_NEGATION =
-  /\b(?:don'?t|do not|without|avoid|no)\b.{0,40}\b(?:visual|diagram|flowchart|mindmap)\b/i;
 const LANGUAGE_SWITCH_ONLY =
   /^(?:(?:please|now|from now on)\s+)?(?:(?:switch|speak|reply|respond|use|continue)(?:\s+(?:to|in))?\s+|in\s+)?(?:english|hindi|tamil|hinglish|tanglish)(?:\s+(?:please|only|from now on))?[.!?\s]*$/i;
 
@@ -534,12 +531,7 @@ function getLastUserText(messages: SeekhoUIMessage[]) {
 }
 
 function shouldForceVisualTool(messages: SeekhoUIMessage[]) {
-  const text = getLastUserText(messages);
-
-  return (
-    EXPLICIT_VISUAL_REQUEST.test(text) &&
-    !VISUAL_REQUEST_NEGATION.test(text)
-  );
+  return isExplicitVisualRequestText(getLastUserText(messages));
 }
 
 function isLanguageSwitchOnly(messages: SeekhoUIMessage[]) {
@@ -594,16 +586,20 @@ export async function POST(request: Request) {
     masteryRestriction === "in_progress" && !practiceAction.questionId;
   const remediationGuard =
     masteryRestriction === "remediation" && !practiceAction.questionId;
+  // A submitted practice answer (or hint/solution action) is never a visual or practice request,
+  // even if the learner's typed text contains trigger words. Its text must reach support_practice.
+  const isPracticeAction = Boolean(practiceAction.questionId);
   const explicitVisualRequest =
+    !isPracticeAction &&
     !masteryGuard &&
     !remediationGuard &&
     (Boolean(visualRetryInput) || shouldForceVisualTool(validation.data));
   const activePracticeQuestionId = getActivePracticeQuestionId(validation.data);
   const masteryStart =
     !practiceAction.questionId && practiceAction.masteryCheck === true;
-  const explicitPracticeRequest = EXPLICIT_PRACTICE_REQUEST.test(
-    getLastUserText(validation.data),
-  );
+  const explicitPracticeRequest =
+    !isPracticeAction &&
+    EXPLICIT_PRACTICE_REQUEST.test(getLastUserText(validation.data));
   const directPracticeSolutionRequest =
     !masteryGuard &&
     !remediationGuard &&
